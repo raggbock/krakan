@@ -32,6 +32,8 @@ demo-output/
 scripts/*-failed.json
 scripts/verify-hours-report.json
 scripts/verify-hours-visible-report.json
+scripts/verify-hours-visible-calls.json
+scripts/verify-hours-visible-summary.md
 app/.env
 app/.config/*.env
 web/.env*

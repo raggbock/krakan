@@ -55,6 +55,7 @@ if (Number.isNaN(MAX_CALLS) || MAX_CALLS < 1) {
 
 const here = dirname(fileURLToPath(import.meta.url))
 const REPORT_PATH = join(here, SCOPE === 'visible' ? 'verify-hours-visible-report.json' : 'verify-hours-report.json')
+const CALLS_PATH = join(here, 'verify-hours-visible-calls.json')
 const SUMMARY_PATH = join(here, SCOPE === 'visible' ? 'verify-hours-visible-summary.md' : 'verify-hours-summary.md')
 
 const SUPABASE_URL = process.env.SUPABASE_URL
@@ -270,6 +271,7 @@ async function loadCandidates() {
 }
 
 async function loadVisibleCandidates() {
+  // System-owned only: owner-managed markets have hours that are not Google-derived.
   // Live pages only: the visible_flea_markets view gives the exact
   // is_market_visible() set (incl. the closed-status exclusion). Embeds
   // don't resolve through the view, so fetch ids there, rules from the table.
@@ -286,7 +288,7 @@ async function loadVisibleCandidates() {
     + 'opening_hour_rules(day_of_week,open_time,close_time)'
   const all = []
   for (let from = 0; ; from += 500) {
-    const url = `${SUPABASE_URL}/rest/v1/flea_markets?select=${encodeURIComponent(select)}&is_deleted=eq.false&published_at=not.is.null&google_place_id=not.is.null`
+    const url = `${SUPABASE_URL}/rest/v1/flea_markets?select=${encodeURIComponent(select)}&is_deleted=eq.false&published_at=not.is.null&google_place_id=not.is.null&is_system_owned=eq.true`
     const res = await fetch(url, { headers: { ...sbHeaders, range: `${from}-${from + 499}`, 'range-unit': 'items' } })
     if (!res.ok) throw new Error(`Markets fetch: ${res.status} ${await res.text()}`)
     const page = await res.json()
@@ -419,6 +421,8 @@ async function verify() {
 
   writeFileSync(REPORT_PATH, JSON.stringify(results, null, 2), 'utf8')
   writeSummary(results)
+  // Hand the call count to the next workflow step (discover budgets from it).
+  writeFileSync(CALLS_PATH, JSON.stringify({ placeCalls }), 'utf8')
 
   console.log('')
   console.log(`✓ Wrote ${results.length} results → ${REPORT_PATH}`)
