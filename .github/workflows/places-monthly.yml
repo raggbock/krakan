@@ -1,0 +1,68 @@
+name: Places monthly
+
+# Monthly Google Places job, designed to stay inside the free tier:
+#   Place Details (Enterprise): <= 970 calls per run, verify + discover combined
+#   Text Search:                <= 700 calls per run
+# Visible markets with a google_place_id are capped at 960 by the discover step.
+# Logs are public (public repo): never echo secrets, never upload the report.
+
+on:
+  schedule:
+    - cron: '0 4 1 * *'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Dry run: skip all DB writes (apply + discover). NOTE: verify and discover STILL call Google Places and use quota.'
+        type: boolean
+        default: false
+
+concurrency:
+  group: places-monthly
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  places:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+      GOOGLE_MAPS_API_KEY: ${{ secrets.GOOGLE_MAPS_API_KEY }}
+      DRY_RUN: ${{ inputs.dry_run }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      # Scripts only use node built-ins: no dependency install needed.
+      - name: Unit tests
+        run: node --test scripts/lib/places-logic.test.mjs
+
+      - name: Verify opening hours (Place Details, max 930)
+        run: node scripts/verify-opening-hours.mjs --scope=visible --max-calls=930
+
+      - name: Apply verified hours
+        run: |
+          FLAG=""
+          if [ "$DRY_RUN" = "true" ]; then FLAG="--dry-run"; fi
+          node scripts/apply-visible-hours.mjs $FLAG
+
+      - name: Discover and publish new markets
+        run: |
+          FLAG=""
+          if [ "$DRY_RUN" = "true" ]; then FLAG="--dry-run"; fi
+          VERIFY_CALLS=$(node -p "JSON.parse(require('fs').readFileSync('scripts/verify-hours-visible-calls.json','utf8')).placeCalls")
+          # 970 total - verify calls - 5 safety margin, floored at 0
+          DETAIL=$(( 970 - VERIFY_CALLS - 5 ))
+          if [ "$DETAIL" -lt 0 ]; then DETAIL=0; fi
+          echo "Verify used $VERIFY_CALLS Place Details calls; discover budget $DETAIL."
+          node scripts/discover-new-markets.mjs --max-detail-calls=$DETAIL --max-search-calls=700 $FLAG
+
+      - name: Summary header
+        if: always()
+        run: echo "Run finished (dry_run=${DRY_RUN:-false}). Per-step summaries are above." >> "$GITHUB_STEP_SUMMARY"
