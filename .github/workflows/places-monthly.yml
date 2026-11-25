@@ -43,8 +43,8 @@ jobs:
       - name: Unit tests
         run: node --test scripts/lib/places-logic.test.mjs
 
-      - name: Verify opening hours (Place Details, max 930)
-        run: node scripts/verify-opening-hours.mjs --scope=visible --max-calls=930
+      - name: Verify opening hours (Place Details, max 960)
+        run: node scripts/verify-opening-hours.mjs --scope=visible --max-calls=960
 
       - name: Apply verified hours
         run: |
