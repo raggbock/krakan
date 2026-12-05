@@ -1,8 +1,8 @@
 import Link from 'next/link'
 import type { Metadata } from 'next'
-import { createClient } from '@supabase/supabase-js'
-import { createSupabaseServerData, slugifyCity } from '@fyndstigen/shared'
+import { slugifyCity } from '@fyndstigen/shared'
 import { CitiesFilter } from './cities-filter'
+import { getCitiesWithMarkets } from '@/lib/cities-cache'
 
 // ISR: revalidate every hour — city list changes infrequently.
 export const revalidate = 3600
@@ -31,14 +31,6 @@ export const metadata: Metadata = {
   },
 }
 
-function getServerData() {
-  const supabase = createClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://placeholder.supabase.co',
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || 'placeholder',
-  )
-  return createSupabaseServerData(supabase)
-}
-
 function isPlaceholderEnv(): boolean {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL
   return !url || url.includes('placeholder.supabase.co')
@@ -52,7 +44,7 @@ type CityEntry = {
 
 async function getCities(): Promise<CityEntry[]> {
   if (isPlaceholderEnv()) return []
-  const raw = await getServerData().listCitiesWithMarkets()
+  const raw = await getCitiesWithMarkets()
 
   // Dedupe by slug (same city with different casings → collapse, sum counts)
   const map = new Map<string, CityEntry>()

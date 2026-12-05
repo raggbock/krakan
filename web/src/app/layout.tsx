@@ -11,8 +11,8 @@ import { CookieConsent } from '@/components/cookie-consent'
 import { CookieSettingsLink } from '@/components/cookie-settings-link'
 import { WebVitalsReporter } from '@/components/web-vitals-reporter'
 import Link from 'next/link'
-import { createClient } from '@supabase/supabase-js'
-import { createSupabaseServerData, slugifyCity } from '@fyndstigen/shared'
+import { slugifyCity } from '@fyndstigen/shared'
+import { getCitiesWithMarkets } from '@/lib/cities-cache'
 
 const fraunces = Fraunces({
   variable: '--font-fraunces',
@@ -92,9 +92,9 @@ const websiteJsonLd = {
 
 type PopularCity = { slug: string; canonicalName: string }
 
-// cache() dedupes within a request; revalidate=3600 (on each page) handles
-// cross-request staleness. Root layout cannot export `revalidate` itself in
-// Next.js App Router — that export only works on page/route segments.
+// getCitiesWithMarkets is cached for an hour across requests (unstable_cache),
+// so dynamically rendered pages no longer refetch every market row from
+// Supabase. cache() still dedupes within a request.
 const getPopularCities = cache(async (): Promise<PopularCity[]> => {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL
   const anon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
@@ -102,8 +102,7 @@ const getPopularCities = cache(async (): Promise<PopularCity[]> => {
   // wait for DNS lookup to fail, adding seconds to every page render).
   if (!url || !anon || url.includes('placeholder.supabase.co')) return []
   try {
-    const supabase = createClient(url, anon)
-    const raw = await createSupabaseServerData(supabase).listCitiesWithMarkets()
+    const raw = await getCitiesWithMarkets()
     // Dedupe by slug (same city with different casings → collapse, sum counts)
     const map = new Map<string, { slug: string; canonicalName: string; marketCount: number }>()
     for (const c of raw) {

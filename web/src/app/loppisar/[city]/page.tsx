@@ -10,6 +10,7 @@ import { marketUrl } from '@/lib/urls'
 import { CityMarketLink } from './city-market-link'
 import { TrackCityEmailClick } from './track-city-email-click'
 import { formatWeeklyHoursSummary } from './format-weekly-hours'
+import { getCitiesWithMarkets } from '@/lib/cities-cache'
 
 // ISR: revalidate every hour — city listing pages are stable; kvartersloppisar
 // are dated events so 1h staleness is acceptable.
@@ -34,7 +35,7 @@ function isPlaceholderEnv(): boolean {
 
 async function resolveCity(slug: string) {
   if (isPlaceholderEnv()) return null
-  const cities = await getServerData().listCitiesWithMarkets()
+  const cities = await getCitiesWithMarkets()
   // city values are already canonical (districts folded in by the adapter).
   const match = cities.find((c) => slugifyCity(c.city) === slug)
   if (!match) return null
@@ -49,7 +50,7 @@ export async function generateStaticParams() {
   // Pre-render all city pages at build time — city list is bounded and
   // changes infrequently. ISR (revalidate = 3600) handles new cities.
   if (isPlaceholderEnv()) return []
-  const cities = await getServerData().listCitiesWithMarkets()
+  const cities = await getCitiesWithMarkets()
   return cities.map((c) => ({ city: slugifyCity(c.city) }))
 }
 

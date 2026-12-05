@@ -66,6 +66,7 @@ export const config = {
     // Skip Next internals + static assets. The api/* exclusion is from the
     // pre-existing config; if you add API routes that need auth they must
     // construct their own server client via createSupabaseServerClient().
-    "/((?!_next/static|_next/image|favicon.ico|api/).*)",
+    // data/ holds public cached JSON (data/loppisar.json) — no session needed.
+    "/((?!_next/static|_next/image|favicon.ico|api/|data/).*)",
   ],
 }

@@ -1,19 +1,10 @@
 import Link from 'next/link'
-import { createClient } from '@supabase/supabase-js'
-import { createSupabaseServerData, slugifyCity } from '@fyndstigen/shared'
+import { slugifyCity } from '@fyndstigen/shared'
 import MapViewClient from '@/components/map-view-client'
-
-async function fetchCities() {
-  const supabase = createClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://placeholder.supabase.co',
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || 'placeholder',
-  )
-  const server = createSupabaseServerData(supabase)
-  return server.listCitiesWithMarkets()
-}
+import { getCitiesWithMarkets } from '@/lib/cities-cache'
 
 export default async function MapPage() {
-  const cities = await fetchCities()
+  const cities = await getCitiesWithMarkets()
 
   // Dedupe by slug, then sort by marketCount desc, then alphabetically
   const deduped = cities

@@ -9,6 +9,7 @@ import {
 } from '@fyndstigen/shared/deps-factory'
 import { supabase } from '@/lib/supabase'
 import { compressImage } from '@/lib/compress-image'
+import { withCachedNationalMarkets, fetchMarketPins } from '@/lib/market-pins'
 import { DepsProvider } from './deps-provider'
 import { createE2EBridge } from '@/lib/e2e/bridge'
 
@@ -22,7 +23,10 @@ function buildAppDeps(): Deps {
     }
     return deps
   }
-  return makeSupabaseDeps(supabase, { compressImage })
+  const deps = makeSupabaseDeps(supabase, { compressImage })
+  // The map and route builder ask for every market in the country; read that
+  // from the hourly cached list instead of Supabase (egress, see market-pins.ts).
+  return { ...deps, geo: withCachedNationalMarkets(deps.geo, fetchMarketPins) }
 }
 
 // Construct Deps once at module scope so the reference is stable across renders.
