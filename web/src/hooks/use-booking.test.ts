@@ -128,6 +128,15 @@ function freeSuccessStream(bookingId = 'booking-free'): AsyncIterable<BookingPro
   ])
 }
 
+// The dates below are fixed and some tests rely on their weekday, so pin
+// "today" before them. Only Date is faked; waitFor's timers stay real.
+beforeAll(() => {
+  vi.useFakeTimers({ now: new Date('2026-04-01T12:00:00Z'), toFake: ['Date'] })
+})
+afterAll(() => {
+  vi.useRealTimers()
+})
+
 describe('useBooking', () => {
   beforeEach(() => {
     vi.clearAllMocks()
